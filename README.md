@@ -12,7 +12,7 @@ preview update as you type, then export everything as one portable
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyCode/)
 
-### [Try it online](https://thecomfyproject.github.io/ComfyCode/) &nbsp;·&nbsp; [Download the release](https://github.com/TheComfyProject/ComfyCode/releases/latest)
+### [TRY IT ONLINE](https://thecomfyproject.github.io/ComfyCode/) &nbsp;·&nbsp; [DOWNLOAD THE RELEASE](https://github.com/TheComfyProject/ComfyCode/releases/latest)
 
 ![ComfyCode](docs/screenshots/comfycode.png)
 
