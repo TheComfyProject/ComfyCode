@@ -2,6 +2,8 @@
 
 # </> ComfyCode
 
+**English** · [日本語](README.ja.md)
+
 **A code editor and live preview in a single HTML file.**
 
 Write HTML, CSS, and JavaScript in a multi-file workspace, watch the
