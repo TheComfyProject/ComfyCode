@@ -1910,7 +1910,7 @@
           <span class="app-badge">&lt;/&gt;</span>
           <span>ComfyCode</span>
           <span class="app-tagline">One file. Anywhere.</span>
-          <span class="app-tagline">v1.2-public</span>
+          <span class="app-tagline">v1.3-public</span>
         </div>
       </div>
 
@@ -2284,7 +2284,7 @@
           <span>⊗ <span id="statusErrorCount">0</span></span>
           <span>⚠ <span id="statusWarnCount">0</span></span>
         </button>
-        <button type="button" id="statusStorageState" class="status-item status-hide-sm" title="Click to Save Workspace Immediately">Local Storage: Synced</button>
+        <button type="button" id="statusStorageState" class="status-item status-hide-sm" title="Click to Save Workspace Immediately">IndexedDB: Loading...</button>
       </div>
 
       <div class="status-group">
@@ -2321,10 +2321,13 @@
        TheComfyProject Series #4 | "One file. Anywhere."
        100% Self-Contained Offline Vanilla JS Architecture.
        ========================================================================== */
-    (function () {
+    (async function () {
       "use strict";
 
-      const STORAGE_KEY = "comfycode_workspace_v1";
+      const LEGACY_STORAGE_KEY = "comfycode_workspace_v1";
+      const IDB_NAME = "comfycode";
+      const IDB_STORE = "workspace";
+      const IDB_RECORD_KEY = "current";
       const OPEN_SCRIPT = "<" + "script>";
       const CLOSE_SCRIPT = "</" + "script>";
 
@@ -2432,7 +2435,7 @@
       ];
 
       /* ------------------------------------------------------------------------
-         2. APPLICATION STATE, UNDO/REDO ENGINE & PERSISTENCE (localStorage)
+         2. APPLICATION STATE, UNDO/REDO ENGINE & PERSISTENCE (IndexedDB)
          ------------------------------------------------------------------------ */
       const THEMES = ["dark", "monokai", "light"];
       const THEME_LABELS = { dark: "Comfy Dark", monokai: "Monokai", light: "Comfy Light" };
@@ -2463,7 +2466,9 @@
         saveDebounceTimer: null,
         historyMap: new WeakMap(),
         typingSnapshotTimer: null,
-        lastSavedContentMap: new Map()
+        lastSavedContentMap: new Map(),
+        storageReady: false,
+        storageError: false
       };
 
       /* --- Per-File Undo / Redo History Engine --- */
@@ -2591,8 +2596,16 @@
 
       function updateStorageStatusLabel() {
         if (!dom.statusStorageState) return;
+        if (state.storageError) {
+          dom.statusStorageState.textContent = "Save Failed: Storage Unavailable";
+          return;
+        }
+        if (!state.storageReady) {
+          dom.statusStorageState.textContent = "IndexedDB: Loading...";
+          return;
+        }
         const hasDirty = state.files.some((f) => f.dirty);
-        dom.statusStorageState.textContent = hasDirty ? "Auto-Saved (Unsaved Marks)" : "Local Storage: Saved";
+        dom.statusStorageState.textContent = hasDirty ? "Auto-Saved (Unsaved Marks)" : "IndexedDB: Saved";
       }
 
       function syncSavedBaselines() {
@@ -2602,88 +2615,219 @@
         });
       }
 
-      function loadStateFromStorage() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) {
-            syncSavedBaselines();
+      /* --- IndexedDB persistence (migrated from localStorage in v1.3-public) --- */
+      let idbPromise = null;
+      let saveQueue = Promise.resolve();
+
+      function openIndexedDb() {
+        if (idbPromise) return idbPromise;
+        idbPromise = new Promise((resolve, reject) => {
+          if (!window.indexedDB) {
+            reject(new Error("IndexedDB is not available"));
             return;
           }
-          const saved = JSON.parse(raw);
-          if (Array.isArray(saved.files) && saved.files.length > 0) {
-            const seenNames = new Set();
-            state.files = saved.files
-              .filter((f) => f && typeof f === "object")
-              .map((f) => ({
-                name: String(f.name || "untitled.html").slice(0, 200),
-                content: typeof f.content === "string" ? f.content : "",
-                dirty: Boolean(f.dirty)
-              }))
-              .filter((f) => {
-                const key = f.name.toLowerCase();
-                if (seenNames.has(key)) return false;
-                seenNames.add(key);
-                return true;
-              });
-            if (!state.files.length) state.files = JSON.parse(JSON.stringify(STARTER_FILES));
+          let request;
+          try {
+            request = window.indexedDB.open(IDB_NAME, 1);
+          } catch (err) {
+            reject(err);
+            return;
           }
-          if (Number.isInteger(saved.activeFileIndex) && saved.activeFileIndex >= 0 && saved.activeFileIndex < state.files.length) {
-            state.activeFileIndex = saved.activeFileIndex;
-          }
-          if (Number.isInteger(saved.themeIndex) && saved.themeIndex >= 0 && saved.themeIndex < THEMES.length) {
-            state.themeIndex = saved.themeIndex;
-          }
-          if (saved.indentSize === 2 || saved.indentSize === 4) {
-            state.indentSize = saved.indentSize;
-          }
-          if (["split-h", "split-v", "editor", "preview"].includes(saved.layoutMode)) {
-            state.layoutMode = saved.layoutMode;
-          }
-          if (["100%", "768px", "375px"].includes(saved.viewport)) {
-            state.viewport = saved.viewport;
-          }
-          if (typeof saved.liveSync === "boolean") {
-            state.liveSync = saved.liveSync;
-          }
-          if (typeof saved.consoleOpen === "boolean") {
-            state.consoleOpen = saved.consoleOpen;
-          }
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          request.onsuccess = () => {
+            const db = request.result;
+            db.onversionchange = () => {
+              db.close();
+              idbPromise = null;
+            };
+            resolve(db);
+          };
+          request.onerror = () => reject(request.error || new Error("IndexedDB open failed"));
+          request.onblocked = () => reject(new Error("IndexedDB open blocked"));
+        });
+        // Allow a later retry if opening failed (e.g. transient private-mode error).
+        idbPromise.catch(() => { idbPromise = null; });
+        return idbPromise;
+      }
+
+      async function idbReadWorkspace() {
+        const db = await openIndexedDb();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const request = tx.objectStore(IDB_STORE).get(IDB_RECORD_KEY);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error("IndexedDB read failed"));
+          tx.onabort = () => reject(tx.error || new Error("IndexedDB read aborted"));
+        });
+      }
+
+      async function idbWriteWorkspace(payload) {
+        const db = await openIndexedDb();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(payload, IDB_RECORD_KEY);
+          // Resolve only when the transaction commits, not on request success.
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error("IndexedDB write failed"));
+          tx.onabort = () => reject(tx.error || new Error("IndexedDB write aborted"));
+        });
+      }
+
+      function readLegacyWorkspace() {
+        try {
+          const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === "object" ? parsed : null;
         } catch (err) {
-          // Ignore storage corruption and fall back to starter project
+          return null;
         }
+      }
+
+      function removeLegacyWorkspace() {
+        try {
+          localStorage.removeItem(LEGACY_STORAGE_KEY);
+        } catch (err) {
+          // IndexedDB already holds the data; a leftover legacy copy is ignored.
+        }
+      }
+
+      function applySavedState(saved) {
+        if (!saved || typeof saved !== "object") return;
+        if (Array.isArray(saved.files) && saved.files.length > 0) {
+          const seenNames = new Set();
+          state.files = saved.files
+            .filter((f) => f && typeof f === "object")
+            .map((f) => ({
+              name: String(f.name || "untitled.html").slice(0, 200),
+              content: typeof f.content === "string" ? f.content : "",
+              dirty: Boolean(f.dirty)
+            }))
+            .filter((f) => {
+              const key = f.name.toLowerCase();
+              if (seenNames.has(key)) return false;
+              seenNames.add(key);
+              return true;
+            });
+          if (!state.files.length) state.files = JSON.parse(JSON.stringify(STARTER_FILES));
+        }
+        if (Number.isInteger(saved.activeFileIndex) && saved.activeFileIndex >= 0 && saved.activeFileIndex < state.files.length) {
+          state.activeFileIndex = saved.activeFileIndex;
+        }
+        if (Number.isInteger(saved.themeIndex) && saved.themeIndex >= 0 && saved.themeIndex < THEMES.length) {
+          state.themeIndex = saved.themeIndex;
+        }
+        if (saved.indentSize === 2 || saved.indentSize === 4) {
+          state.indentSize = saved.indentSize;
+        }
+        if (["split-h", "split-v", "editor", "preview"].includes(saved.layoutMode)) {
+          state.layoutMode = saved.layoutMode;
+        }
+        if (["100%", "768px", "375px"].includes(saved.viewport)) {
+          state.viewport = saved.viewport;
+        }
+        if (typeof saved.liveSync === "boolean") {
+          state.liveSync = saved.liveSync;
+        }
+        if (typeof saved.consoleOpen === "boolean") {
+          state.consoleOpen = saved.consoleOpen;
+        }
+      }
+
+      function buildStoragePayload(markClean) {
+        return {
+          files: state.files.map((f) => ({
+            name: f.name,
+            content: f.content,
+            dirty: markClean ? false : Boolean(f.dirty)
+          })),
+          activeFileIndex: state.activeFileIndex,
+          themeIndex: state.themeIndex,
+          indentSize: state.indentSize,
+          layoutMode: state.layoutMode,
+          viewport: state.viewport,
+          liveSync: state.liveSync,
+          consoleOpen: state.consoleOpen
+        };
+      }
+
+      async function loadStateFromStorage() {
+        let saved = null;
+        let idbReadable = false;
+        try {
+          saved = await idbReadWorkspace();
+          idbReadable = true;
+        } catch (err) {
+          state.storageError = true;
+        }
+        if (saved && typeof saved === "object") {
+          applySavedState(saved);
+          removeLegacyWorkspace();
+        } else {
+          // First run on v1.3-public: migrate any pre-existing localStorage data.
+          const legacy = readLegacyWorkspace();
+          if (legacy) {
+            applySavedState(legacy);
+            if (idbReadable) {
+              try {
+                await idbWriteWorkspace(buildStoragePayload(false));
+                removeLegacyWorkspace();
+              } catch (err) {
+                // Keep the legacy copy so migration is retried on next load.
+                state.storageError = true;
+              }
+            }
+          }
+        }
+        state.storageReady = true;
         syncSavedBaselines();
+        updateStorageStatusLabel();
       }
 
       function persistStateNow(markClean = false) {
-        try {
-          const payload = {
-            files: markClean ? state.files.map((f) => ({ ...f, dirty: false })) : state.files,
-            activeFileIndex: state.activeFileIndex,
-            themeIndex: state.themeIndex,
-            indentSize: state.indentSize,
-            layoutMode: state.layoutMode,
-            viewport: state.viewport,
-            liveSync: state.liveSync,
-            consoleOpen: state.consoleOpen
-          };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        if (!state.storageReady) return Promise.resolve(false);
+        clearTimeout(state.saveDebounceTimer);
+        // Snapshot now so later edits cannot leak into this write.
+        const payload = buildStoragePayload(markClean);
+        const run = async () => {
+          try {
+            await idbWriteWorkspace(payload);
+          } catch (err) {
+            state.storageError = true;
+            updateStorageStatusLabel();
+            return false;
+          }
+          state.storageError = false;
+          removeLegacyWorkspace();
           if (markClean) {
-            state.files.forEach((f) => { f.dirty = false; });
-            syncSavedBaselines();
+            // Only clear marks for files unchanged since the snapshot was taken.
+            payload.files.forEach((savedFile) => {
+              const current = state.files.find((f) => f.name === savedFile.name);
+              if (current && current.content === savedFile.content) {
+                current.dirty = false;
+                state.lastSavedContentMap.set(current.name, current.content);
+              }
+            });
+            renderFilesUI();
           }
           updateStorageStatusLabel();
           return true;
-        } catch (err) {
-          if (dom.statusStorageState) {
-            dom.statusStorageState.textContent = "Storage Quota Warning";
-          }
-          return false;
-        }
+        };
+        // Serialize writes so an older snapshot can never overwrite a newer one.
+        const result = saveQueue.then(run, run);
+        saveQueue = result.then(() => undefined, () => undefined);
+        return result;
       }
 
       function scheduleAutoSave() {
+        if (!state.storageReady) return;
         clearTimeout(state.saveDebounceTimer);
-        state.saveDebounceTimer = setTimeout(() => persistStateNow(false), 350);
+        state.saveDebounceTimer = setTimeout(() => { void persistStateNow(false); }, 350);
       }
 
       /* ------------------------------------------------------------------------
@@ -4370,7 +4514,9 @@
         });
         state.lastSavedContentMap.set(filename, content);
         switchToFile(state.files.length - 1);
-        persistStateNow(false);
+        if (!(await persistStateNow(false))) {
+          showToast("Warning: workspace could not be saved to IndexedDB");
+        }
         showToast(`Created ${filename}`);
       }
 
@@ -4413,7 +4559,9 @@
         const targetHtml = getTargetHtmlFile();
         if (dom.previewTargetLabel && targetHtml) dom.previewTargetLabel.textContent = `Preview: ${targetHtml.name}`;
         schedulePreviewUpdate(true);
-        persistStateNow(false);
+        if (!(await persistStateNow(false))) {
+          showToast("Warning: workspace could not be saved to IndexedDB");
+        }
         showToast(`Renamed to ${filename}`);
       }
 
@@ -4441,18 +4589,23 @@
         }
         renderFilesUI();
         loadActiveFileIntoEditor();
-        persistStateNow(false);
+        if (!(await persistStateNow(false))) {
+          showToast("Warning: workspace could not be saved to IndexedDB");
+        }
         showToast(`Deleted ${target.name}`);
       }
 
-      function saveWorkspaceLocally() {
-        const ok = persistStateNow(true);
+      async function saveWorkspaceLocally() {
+        if (!state.storageReady) return;
+        const ok = await persistStateNow(true);
         renderFilesUI();
-        showToast(ok ? "Project saved to browser storage" : "Save failed: browser storage is full");
+        showToast(ok ? "Project saved to IndexedDB" : "Save failed: IndexedDB storage unavailable");
       }
 
-      function exportSingleHtmlBundle() {
-        if (!persistStateNow(true)) showToast("Warning: workspace could not be saved to browser storage (full)");
+      async function exportSingleHtmlBundle() {
+        if (state.storageReady && !(await persistStateNow(true))) {
+          showToast("Warning: workspace could not be saved to IndexedDB");
+        }
         renderFilesUI();
 
         const targetHtml = getTargetHtmlFile();
@@ -4541,7 +4694,7 @@
         }
         if (importedCount > 0) {
           switchToFile(lastTargetIndex, true);
-          if (!persistStateNow(false)) showToast("Warning: imported files could not be saved to browser storage (full)");
+          if (!(await persistStateNow(false))) showToast("Warning: imported files could not be saved to IndexedDB");
         }
         showToast(
           importedCount === 0
@@ -4592,7 +4745,7 @@
           if (file.dirty !== nextDirty) {
             file.dirty = nextDirty;
             renderFilesUI();
-            if (dom.statusStorageState && file.dirty) {
+            if (dom.statusStorageState && file.dirty && !state.storageError) {
               dom.statusStorageState.textContent = "Auto-Saving...";
             } else {
               updateStorageStatusLabel();
@@ -5865,10 +6018,13 @@ ${CLOSE_SCRIPT}`;
         showToast(`Live Sync ${state.liveSync ? "enabled" : "paused"}`);
       });
 
-      window.addEventListener("pagehide", () => { persistStateNow(false); });
+      window.addEventListener("pagehide", () => { void persistStateNow(false); });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") void persistStateNow(false);
+      });
       // Unsaved Changes Warning when closing browser tab
       window.addEventListener("beforeunload", (e) => {
-        persistStateNow(false);
+        void persistStateNow(false);
         if (state.files.some((f) => f.dirty)) {
           e.preventDefault();
           e.returnValue = "";
@@ -5884,6 +6040,7 @@ ${CLOSE_SCRIPT}`;
         }
 
         if (dom.modalBackdrop.classList.contains("open")) return;
+        if (!state.storageReady) return;
         const mod = e.ctrlKey || e.metaKey;
 
         if (e.shiftKey && e.altKey && e.key.toLowerCase() === "f") {
@@ -5933,7 +6090,14 @@ ${CLOSE_SCRIPT}`;
       /* ------------------------------------------------------------------------
          17. INITIALIZATION
          ------------------------------------------------------------------------ */
-      loadStateFromStorage();
+      const loadingOverlay = document.createElement("div");
+      loadingOverlay.textContent = "Loading workspace...";
+      loadingOverlay.setAttribute("role", "status");
+      loadingOverlay.style.cssText = "position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:#1e222b;color:#d4d7dd;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;";
+      document.body.appendChild(loadingOverlay);
+      updateStorageStatusLabel();
+      await loadStateFromStorage();
+      loadingOverlay.remove();
       applyThemeByIndex(state.themeIndex);
       applyIndentSize(state.indentSize);
       setLayoutMode(state.layoutMode);
@@ -5955,7 +6119,7 @@ ${CLOSE_SCRIPT}`;
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "1.2-public";
+  var CURRENT_VERSION = "1.3-public";
   var REPO = "ComfyCode";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {

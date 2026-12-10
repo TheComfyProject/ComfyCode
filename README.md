@@ -10,7 +10,7 @@ Write HTML, CSS, and JavaScript in a multi-file workspace, watch the
 preview update as you type, then export everything as one portable
 `.html` file. No account, no build step, no server.
 
-[![Version](https://img.shields.io/badge/version-v1.1--public-blue)](https://github.com/TheComfyProject/ComfyCode/releases/tag/v1.2-public)
+[![Version](https://img.shields.io/badge/version-v1.3--public-blue)](https://github.com/TheComfyProject/ComfyCode/releases/tag/v1.3-public)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyCode/)
 
@@ -22,7 +22,7 @@ preview update as you type, then export everything as one portable
 
 ## Highlights
 
-- **Single file**: the whole editor is one self-contained HTML file (about 212 KB) with zero external requests; it works fully offline
+- **Single file**: the whole editor is one self-contained HTML file (about 224 KB) with zero external requests; it works fully offline
 - **Multi-file workspace**: edit `.html`, `.css`, `.js`, `.json`, and `.svg` files side by side with tabs and a project explorer
 - **Live preview with auto-bundling**: workspace CSS and JS are inlined into the HTML preview automatically, and **Export Single .html** produces one portable file you can share anywhere
 - **Integrated console**: preview `console.log` output, errors, and warnings appear in the console drawer, and you can evaluate JavaScript in the preview context
@@ -30,10 +30,15 @@ preview update as you type, then export everything as one portable
 - **Developer utilities**: a diff viewer, Base64 and URL encode/decode, and a color picker with HEX/RGB conversion
 - **Layouts and viewports**: split horizontal/vertical, editor-only, or preview-only, with Desktop / 768px / 375px preview widths
 - **Themes**: Comfy Dark, Monokai, and Comfy Light
-- **Autosave**: your workspace is saved automatically in the browser's local storage and restored on reload
+- **Autosave**: your workspace is saved automatically in the browser's IndexedDB storage and restored on reload
 - **Safe preview**: previewed code runs in a sandboxed iframe, so opening someone else's HTML cannot reach your saved workspace
 
-## What is new in v1.2-public
+## What is new in v1.3-public
+
+- **IndexedDB storage:** the workspace now lives in IndexedDB instead of local storage, so it is no longer squeezed by the roughly 5 MB local storage limit. Existing local storage data is migrated automatically on first launch.
+- **Honest save state:** if an IndexedDB write fails, the status bar shows the failure instead of claiming the workspace was saved.
+
+## What was new in v1.2-public
 
 - **Safety fixes:** file names can no longer inject markup, and a specific input string can no longer wipe the saved workspace.
 - **Honest save state:** storage failures are reported as failures instead of being shown as successful saves.
@@ -55,7 +60,7 @@ Click **Export Single .html** to download your project as one self-contained HTM
 
 ## How It Works and Privacy
 
-ComfyCode runs entirely in your browser. There is no server and nothing is uploaded: your files are stored only in your browser's local storage on your device. The live preview runs in a sandboxed iframe without same-origin access, so previewed code cannot read or modify your saved workspace.
+ComfyCode runs entirely in your browser. There is no server and nothing is uploaded: your files are stored only in your browser's IndexedDB storage on your device. The live preview runs in a sandboxed iframe without same-origin access, so previewed code cannot read or modify your saved workspace.
 
 ## Updates
 
@@ -63,7 +68,7 @@ On startup, the app checks `version.json` in this repository. If a newer version
 
 ## Known Limitations
 
-- The workspace is stored in local storage (roughly 5 MB depending on the browser), so it suits small projects; export your work to keep it safe
+- The workspace is stored in IndexedDB, whose quota depends on the browser and available disk space; export your work to keep it safe
 - File import is capped at 20 files, 2 MB per file, 4 MB total
 - There is no npm, package installation, or module bundling: JavaScript files are inlined as classic scripts, so `import`/`export` between workspace files is not supported
 - Because the preview is sandboxed, previewed code cannot use same-origin APIs such as `localStorage` inside the preview
