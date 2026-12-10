@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ComfyCode — One file. Anywhere. | TheComfyProject</title>
+<meta name="description" content="ComfyCode is a code editor and live preview in a single HTML file. Write HTML, CSS, and JavaScript, watch the preview update live, and export one portable file. Works offline." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f97316'/%3E%3Ctext x='32' y='42' font-family='monospace' font-size='26' font-weight='700' fill='%23fff' text-anchor='middle'%3E%26lt;/%26gt;%3C/text%3E%3C/svg%3E" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    background: #0b1220; color: #e2e8f0; line-height: 1.6;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 3.5rem 1.25rem 4rem; text-align: center; }
+  .badge {
+    display: inline-block; padding: .25rem .8rem; border: 1px solid #334155; border-radius: 99px;
+    color: #94a3b8; font-size: .85rem; letter-spacing: .04em;
+  }
+  h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); margin: 1rem 0 .4rem; color: #f8fafc; }
+  h1 .mark { color: #f97316; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .tagline { font-size: 1.25rem; color: #cbd5e1; margin: 0 0 .6rem; }
+  .sub { max-width: 620px; margin: 0 auto 2rem; color: #94a3b8; }
+  .actions { display: flex; gap: .8rem; justify-content: center; flex-wrap: wrap; margin-bottom: 2.8rem; }
+  .btn {
+    display: inline-block; padding: .8rem 1.9rem; border-radius: 10px; font-weight: 700;
+    text-decoration: none; font-size: 1.05rem;
+  }
+  .btn.primary { background: #f97316; color: #fff; }
+  .btn.primary:hover { background: #ea580c; }
+  .btn.ghost { border: 1px solid #334155; color: #e2e8f0; }
+  .btn.ghost:hover { border-color: #64748b; }
+  .shot {
+    width: 100%; height: auto; border-radius: 14px; border: 1px solid #1e293b;
+    box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  }
+  .features {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem; margin-top: 3rem; text-align: left;
+  }
+  .feature { background: #111a2e; border: 1px solid #1e293b; border-radius: 12px; padding: 1.2rem 1.3rem; }
+  .feature h3 { margin: 0 0 .4rem; color: #f1f5f9; font-size: 1.05rem; }
+  .feature p { margin: 0; color: #94a3b8; font-size: .95rem; }
+  footer { margin-top: 3.5rem; color: #64748b; font-size: .9rem; }
+  footer a { color: #94a3b8; }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <span class="badge">v1.0-public · TheComfyProject</span>
+    <h1><span class="mark">&lt;/&gt;</span> ComfyCode</h1>
+    <p class="tagline">One file. Anywhere.</p>
+    <p class="sub">A code editor and live preview in a single HTML file. Write HTML, CSS, and JavaScript in a multi-file workspace, watch the preview update as you type, then export everything as one portable file. No account, no build step — and it works fully offline.</p>
+    <div class="actions">
+      <a class="btn primary" href="ComfyCode.html">Open ComfyCode</a>
+      <a class="btn ghost" href="https://github.com/TheComfyProject/ComfyCode">View on GitHub</a>
+    </div>
+    <img class="shot" src="docs/screenshots/comfycode.png" alt="ComfyCode editing a focus timer app with the live preview running beside the code" />
+    <section class="features">
+      <div class="feature">
+        <h3>Live preview, auto-bundled</h3>
+        <p>Workspace CSS and JS are inlined into the preview automatically. Export your project as a single self-contained HTML file.</p>
+      </div>
+      <div class="feature">
+        <h3>Integrated console</h3>
+        <p>Preview logs, errors, and warnings land in the console drawer, and you can evaluate JavaScript in the preview context.</p>
+      </div>
+      <div class="feature">
+        <h3>Tools built in</h3>
+        <p>Snippets, find &amp; replace, formatter/minifier, a diff viewer, Base64/URL tools, and a color picker — all in the sidebar.</p>
+      </div>
+      <div class="feature">
+        <h3>Private by design</h3>
+        <p>Everything runs in your browser and autosaves to local storage. The preview is sandboxed, so opened code cannot touch your workspace.</p>
+      </div>
+    </section>
+    <footer>
+      ComfyCode v1.0-public · MIT License · Part of <a href="https://github.com/TheComfyProject">TheComfyProject</a>
+    </footer>
+  </main>
+</body>
+</html>
