@@ -11,7 +11,7 @@
 持ち運べる1つの `.html` ファイルとして書き出せます。アカウント不要、
 ビルド不要、サーバー不要。
 
-[![Version](https://img.shields.io/badge/version-v1.0--public-blue)](https://github.com/TheComfyProject/ComfyCode/releases/tag/v1.0-public)
+[![Version](https://img.shields.io/badge/version-v1.1--public-blue)](https://github.com/TheComfyProject/ComfyCode/releases/tag/v1.1-public)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyCode/)
 
@@ -33,6 +33,12 @@
 - **テーマ**: Comfy Dark、Monokai、Comfy Light
 - **自動保存**: ワークスペースはブラウザのローカルストレージに自動保存され、再読み込みで復元されます
 - **安全なプレビュー**: プレビューされるコードはサンドボックス化されたiframeで動くので、他人のHTMLを開いても保存済みワークスペースには届きません
+
+## v1.1-publicの更新内容
+
+- **安全性の修正:** ファイル名からマークアップを注入できなくなり、特定の入力文字列で保存済みワークスペースが消える不具合を修正しました。
+- **保存状態の表示:** ストレージへの保存に失敗した場合、成功したように表示せず、失敗として知らせます。
+- **エディタの修正:** モバイルツールバーが画面からはみ出さず、日本語IME入力中の誤操作を防ぎ、バンドラーとフォーマッターが対応コードを壊さなくなりました。
 
 ## 始め方
 

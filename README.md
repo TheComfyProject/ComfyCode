@@ -10,7 +10,7 @@ Write HTML, CSS, and JavaScript in a multi-file workspace, watch the
 preview update as you type, then export everything as one portable
 `.html` file. No account, no build step, no server.
 
-[![Version](https://img.shields.io/badge/version-v1.0--public-blue)](https://github.com/TheComfyProject/ComfyCode/releases/tag/v1.0-public)
+[![Version](https://img.shields.io/badge/version-v1.1--public-blue)](https://github.com/TheComfyProject/ComfyCode/releases/tag/v1.1-public)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyCode/)
 
@@ -32,6 +32,12 @@ preview update as you type, then export everything as one portable
 - **Themes**: Comfy Dark, Monokai, and Comfy Light
 - **Autosave**: your workspace is saved automatically in the browser's local storage and restored on reload
 - **Safe preview**: previewed code runs in a sandboxed iframe, so opening someone else's HTML cannot reach your saved workspace
+
+## What is new in v1.1-public
+
+- **Safety fixes:** file names can no longer inject markup, and a specific input string can no longer wipe the saved workspace.
+- **Honest save state:** storage failures are reported as failures instead of being shown as successful saves.
+- **Editor fixes:** the mobile toolbar no longer overflows, Japanese IME input is protected from accidental shortcuts, and the bundler and formatter no longer damage supported code.
 
 ## Getting Started
 
