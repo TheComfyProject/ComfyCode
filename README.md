@@ -51,6 +51,10 @@ Click **Export Single .html** to download your project as one self-contained HTM
 
 ComfyCode runs entirely in your browser. There is no server and nothing is uploaded: your files are stored only in your browser's local storage on your device. The live preview runs in a sandboxed iframe without same-origin access, so previewed code cannot read or modify your saved workspace.
 
+## Updates
+
+On startup, the app checks `version.json` in this repository. If a newer version is available, a notice appears with a link to the release. When offline or the check fails, it shows that updates could not be checked. The app itself keeps working either way. Only the version file is fetched: no user data is sent.
+
 ## Known Limitations
 
 - The workspace is stored in local storage (roughly 5 MB depending on the browser), so it suits small projects; export your work to keep it safe
